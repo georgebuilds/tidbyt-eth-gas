@@ -1,0 +1,29 @@
+name: Gas oracle fixtures
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  fixture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Download pinned Pixlet
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl --fail --silent --show-error --location --retry 3 \
+            --output pixlet_0.34.0_linux_amd64.tar.gz \
+            https://github.com/tidbyt/pixlet/releases/download/v0.34.0/pixlet_0.34.0_linux_amd64.tar.gz
+          echo '5833d0711803dd6374e696a5d02462f766b299df6413486021fb4035dcc54640  pixlet_0.34.0_linux_amd64.tar.gz' | sha256sum --check
+          tar -xzf pixlet_0.34.0_linux_amd64.tar.gz pixlet
+      - name: Render with synthetic Etherscan responses
+        run: python3 tests/gas_oracle_test.py "$RUNNER_TEMP/pixlet" -v
